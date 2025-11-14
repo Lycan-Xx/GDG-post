@@ -55,19 +55,44 @@ A minimalistic social web application for sharing photo and video moments from e
 - **State Management**: React Context API
 - **Styling**: CSS Modules with CSS Variables
 - **Date Formatting**: date-fns
-- **Mock Data**: localStorage for persistence
+- **Backend**: Firebase
+  - **Authentication**: Firebase Auth (Google OAuth)
+  - **Database**: Cloud Firestore
+  - **Storage**: Firebase Storage
+  - **Hosting**: Firebase Hosting (optional)
 
 ## Getting Started
 
 ### Prerequisites
 
 - Node.js 18+ and npm
+- Firebase account (free tier available)
 
 ### Installation
 
 ```bash
 cd gdg-post-app
 npm install
+```
+
+### Firebase Setup
+
+**Complete setup instructions**: See [FIREBASE_SETUP_GUIDE.md](./FIREBASE_SETUP_GUIDE.md)
+
+**Quick setup**:
+1. Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com)
+2. Enable Google Authentication
+3. Create Firestore Database
+4. Create Storage bucket
+5. Copy your Firebase config to `.env` file:
+
+```env
+VITE_FIREBASE_API_KEY=your_api_key
+VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your_project_id
+VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+VITE_FIREBASE_APP_ID=your_app_id
 ```
 
 ### Development
@@ -137,24 +162,27 @@ gdg-post-app/
 - Tablet: 768px - 1024px
 - Desktop: > 1024px
 
-## Mock Data
+## Firebase Integration
 
-The app uses mock services with localStorage for data persistence:
+The app is fully integrated with Firebase:
 
-- **AuthService**: Simulates Google OAuth with 2-second delay
-- **PostService**: Manages posts with pagination and CRUD operations
-- **MediaService**: Handles file validation and compression
+- **AuthService**: Real Google OAuth authentication via Firebase Auth
+- **PostService**: Firestore database with pagination and CRUD operations
+- **MediaService**: Firebase Storage for image/video uploads with compression
+- **Security**: Firestore and Storage security rules configured
+
+See [FIREBASE_SETUP_GUIDE.md](./FIREBASE_SETUP_GUIDE.md) for complete setup instructions.
 
 ## Future Enhancements
 
-- Firebase/Firestore integration (architecture ready)
-- Real Google OAuth authentication
-- Cloud storage for media files
 - Real-time updates with Firestore listeners
 - User search and discovery
 - Comments on posts
-- Notifications
+- Notifications with Firebase Cloud Messaging
 - Dark mode
+- Progressive Web App (PWA) features
+- Image filters and editing
+- Video trimming and editing
 
 ## License
 

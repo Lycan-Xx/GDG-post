@@ -1,54 +1,109 @@
+import { signInWithPopup, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { auth, googleProvider, db } from '../config/firebase';
 import type { User } from '../types/models';
 import type { AuthService } from '../types/services';
 
-const STORAGE_KEY = 'gdg_post_user';
+class FirebaseAuthService implements AuthService {
+  private currentUserCache: User | null = null;
 
-// Mock user data
-const mockUser: User = {
-  id: '1',
-  displayName: "Moh'd Bello",
-  email: 'myemail@gmail.com',
-  profilePicture: 'https://api.dicebear.com/7.x/avataaars/svg?seed=1',
-  joinDate: new Date('2024-11-01'),
-  totalPosts: 0,
-  totalLikes: 0,
-};
-
-class MockAuthService implements AuthService {
   async signInWithGoogle(): Promise<User> {
-    // Simulate OAuth flow with delay
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Store user in localStorage
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(mockUser));
-    
-    return mockUser;
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const firebaseUser = result.user;
+
+      // Check if user document exists in Firestore
+      const userDocRef = doc(db, 'users', firebaseUser.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      let user: User;
+
+      if (!userDoc.exists()) {
+        // Create new user document
+        user = {
+          id: firebaseUser.uid,
+          displayName: firebaseUser.displayName || 'Anonymous',
+          email: firebaseUser.email || '',
+          profilePicture: firebaseUser.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${firebaseUser.uid}`,
+          joinDate: new Date(),
+          totalPosts: 0,
+          totalLikes: 0,
+        };
+
+        await setDoc(userDocRef, {
+          ...user,
+          joinDate: serverTimestamp(),
+        });
+      } else {
+        // Get existing user data
+        const userData = userDoc.data();
+        user = {
+          id: firebaseUser.uid,
+          displayName: userData.displayName,
+          email: userData.email,
+          profilePicture: userData.profilePicture,
+          joinDate: userData.joinDate?.toDate() || new Date(),
+          totalPosts: userData.totalPosts || 0,
+          totalLikes: userData.totalLikes || 0,
+        };
+      }
+
+      this.currentUserCache = user;
+      return user;
+    } catch (error) {
+      console.error('Error signing in with Google:', error);
+      throw error;
+    }
   }
 
   async signOut(): Promise<void> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-    
-    // Remove user from localStorage
-    localStorage.removeItem(STORAGE_KEY);
+    try {
+      await firebaseSignOut(auth);
+      this.currentUserCache = null;
+    } catch (error) {
+      console.error('Error signing out:', error);
+      throw error;
+    }
   }
 
   getCurrentUser(): User | null {
-    const userJson = localStorage.getItem(STORAGE_KEY);
-    
-    if (!userJson) {
-      return null;
-    }
+    return this.currentUserCache;
+  }
 
-    try {
-      const user = JSON.parse(userJson);
-      // Convert joinDate string back to Date object
-      user.joinDate = new Date(user.joinDate);
-      return user;
-    } catch {
-      return null;
-    }
+  // Helper method to set up auth state listener
+  onAuthStateChange(callback: (user: User | null) => void): () => void {
+    return onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        try {
+          const userDocRef = doc(db, 'users', firebaseUser.uid);
+          const userDoc = await getDoc(userDocRef);
+
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            const user: User = {
+              id: firebaseUser.uid,
+              displayName: userData.displayName,
+              email: userData.email,
+              profilePicture: userData.profilePicture,
+              joinDate: userData.joinDate?.toDate() || new Date(),
+              totalPosts: userData.totalPosts || 0,
+              totalLikes: userData.totalLikes || 0,
+            };
+            this.currentUserCache = user;
+            callback(user);
+          } else {
+            callback(null);
+          }
+        } catch (error) {
+          console.error('Error fetching user data:', error);
+          callback(null);
+        }
+      } else {
+        this.currentUserCache = null;
+        callback(null);
+      }
+    });
   }
 }
 
-export const authService = new MockAuthService();
+export const authService = new FirebaseAuthService();

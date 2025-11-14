@@ -1,180 +1,280 @@
-import type { Post } from '../types/models';
+import {
+  collection,
+  doc,
+  addDoc,
+  deleteDoc,
+  getDocs,
+  getDoc,
+  query,
+  orderBy,
+  limit,
+  startAfter,
+  where,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+  increment,
+  serverTimestamp,
+  DocumentSnapshot,
+} from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import { db, storage } from '../config/firebase';
+import type { Post, MediaItem } from '../types/models';
 import type { PostService } from '../types/services';
 
-const STORAGE_KEY = 'gdg_post_posts';
+class FirebasePostService implements PostService {
+  private lastVisible: DocumentSnapshot | null = null;
 
-// Mock posts data with placeholder images
-const initialMockPosts: Post[] = [
-  {
-    id: '1',
-    userId: '1',
-    userName: "Moh'd Bello",
-    userProfilePicture: 'https://api.dicebear.com/7.x/avataaars/svg?seed=1',
-    description: 'Amazing GDG event! Great talks and networking. #GDG #Community',
-    media: [
-      {
-        id: 'm1',
-        type: 'image',
-        url: 'https://picsum.photos/seed/gdg1/800/600',
-        fileSize: 2048000,
-      },
-    ],
-    likes: 12,
-    likedBy: [],
-    timestamp: new Date('2024-11-10T10:00:00'),
-  },
-  {
-    id: '2',
-    userId: '2',
-    userName: 'Jane Developer',
-    userProfilePicture: 'https://api.dicebear.com/7.x/avataaars/svg?seed=2',
-    description: 'Learned so much about cloud architecture today! 🚀',
-    media: [
-      {
-        id: 'm2',
-        type: 'image',
-        url: 'https://picsum.photos/seed/gdg2/800/600',
-        fileSize: 1856000,
-      },
-      {
-        id: 'm3',
-        type: 'image',
-        url: 'https://picsum.photos/seed/gdg3/800/600',
-        fileSize: 1920000,
-      },
-    ],
-    likes: 8,
-    likedBy: [],
-    timestamp: new Date('2024-11-09T15:30:00'),
-  },
-  {
-    id: '3',
-    userId: '3',
-    userName: 'Alex Coder',
-    userProfilePicture: 'https://api.dicebear.com/7.x/avataaars/svg?seed=3',
-    description: 'Workshop on AI and Machine Learning was incredible! #AI #ML',
-    media: [
-      {
-        id: 'm4',
-        type: 'image',
-        url: 'https://picsum.photos/seed/gdg4/800/600',
-        fileSize: 2100000,
-      },
-      {
-        id: 'm5',
-        type: 'image',
-        url: 'https://picsum.photos/seed/gdg5/800/600',
-        fileSize: 1980000,
-      },
-      {
-        id: 'm6',
-        type: 'image',
-        url: 'https://picsum.photos/seed/gdg6/800/600',
-        fileSize: 2050000,
-      },
-    ],
-    likes: 15,
-    likedBy: [],
-    timestamp: new Date('2024-11-08T12:00:00'),
-  },
-];
+  async getPosts(limitCount: number, offset: number): Promise<Post[]> {
+    try {
+      const postsRef = collection(db, 'posts');
+      let q;
 
-class MockPostService implements PostService {
-  private posts: Post[] = [];
-
-  constructor() {
-    this.loadPosts();
-  }
-
-  private loadPosts(): void {
-    const storedPosts = localStorage.getItem(STORAGE_KEY);
-    if (storedPosts) {
-      try {
-        this.posts = JSON.parse(storedPosts).map((post: Post) => ({
-          ...post,
-          timestamp: new Date(post.timestamp),
-        }));
-      } catch {
-        this.posts = initialMockPosts;
-        this.savePosts();
+      if (offset === 0) {
+        // First page
+        this.lastVisible = null;
+        q = query(postsRef, orderBy('timestamp', 'desc'), limit(limitCount));
+      } else if (this.lastVisible) {
+        // Subsequent pages
+        q = query(
+          postsRef,
+          orderBy('timestamp', 'desc'),
+          startAfter(this.lastVisible),
+          limit(limitCount)
+        );
+      } else {
+        return [];
       }
-    } else {
-      this.posts = initialMockPosts;
-      this.savePosts();
+
+      const querySnapshot = await getDocs(q);
+      
+      if (!querySnapshot.empty) {
+        this.lastVisible = querySnapshot.docs[querySnapshot.docs.length - 1];
+      }
+
+      const posts: Post[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        posts.push({
+          id: doc.id,
+          userId: data.userId,
+          userName: data.userName,
+          userProfilePicture: data.userProfilePicture,
+          description: data.description,
+          media: data.media,
+          likes: data.likes || 0,
+          likedBy: data.likedBy || [],
+          timestamp: data.timestamp?.toDate() || new Date(),
+        });
+      });
+
+      return posts;
+    } catch (error) {
+      console.error('Error getting posts:', error);
+      throw error;
     }
-  }
-
-  private savePosts(): void {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.posts));
-  }
-
-  async getPosts(limit: number, offset: number): Promise<Post[]> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    // Sort by timestamp (newest first)
-    const sortedPosts = [...this.posts].sort(
-      (a, b) => b.timestamp.getTime() - a.timestamp.getTime()
-    );
-
-    // Return paginated results
-    return sortedPosts.slice(offset, offset + limit);
   }
 
   async createPost(post: Omit<Post, 'id' | 'timestamp'>): Promise<Post> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      // Upload media files to Firebase Storage
+      const uploadedMedia: MediaItem[] = [];
 
-    const newPost: Post = {
-      ...post,
-      id: Date.now().toString(),
-      timestamp: new Date(),
-    };
+      for (const mediaItem of post.media) {
+        // If the media URL is a blob URL, upload it
+        if (mediaItem.url.startsWith('blob:')) {
+          const response = await fetch(mediaItem.url);
+          const blob = await response.blob();
+          
+          const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
+          const fileExtension = blob.type.split('/')[1];
+          const storageRef = ref(storage, `posts/${post.userId}/${fileName}.${fileExtension}`);
+          
+          await uploadBytes(storageRef, blob);
+          const downloadURL = await getDownloadURL(storageRef);
 
-    this.posts.unshift(newPost);
-    this.savePosts();
+          // Clean media item - remove undefined values for Firestore
+          const cleanMediaItem: any = {
+            id: mediaItem.id,
+            type: mediaItem.type,
+            url: downloadURL,
+            fileSize: mediaItem.fileSize,
+          };
 
-    return newPost;
+          // Only add optional fields if they have values
+          if (mediaItem.thumbnailUrl) {
+            cleanMediaItem.thumbnailUrl = mediaItem.thumbnailUrl;
+          }
+          if (mediaItem.duration !== undefined && mediaItem.duration !== null) {
+            cleanMediaItem.duration = mediaItem.duration;
+          }
+
+          uploadedMedia.push(cleanMediaItem);
+        } else {
+          // Clean existing media item
+          const cleanMediaItem: any = {
+            id: mediaItem.id,
+            type: mediaItem.type,
+            url: mediaItem.url,
+            fileSize: mediaItem.fileSize,
+          };
+
+          if (mediaItem.thumbnailUrl) {
+            cleanMediaItem.thumbnailUrl = mediaItem.thumbnailUrl;
+          }
+          if (mediaItem.duration !== undefined && mediaItem.duration !== null) {
+            cleanMediaItem.duration = mediaItem.duration;
+          }
+
+          uploadedMedia.push(cleanMediaItem);
+        }
+      }
+
+      // Create post document in Firestore - clean data
+      const postData = {
+        userId: post.userId,
+        userName: post.userName,
+        userProfilePicture: post.userProfilePicture,
+        description: post.description,
+        media: uploadedMedia,
+        likes: 0,
+        likedBy: [],
+        timestamp: serverTimestamp(),
+      };
+
+      const docRef = await addDoc(collection(db, 'posts'), postData);
+
+      // Update user's total posts count
+      const userRef = doc(db, 'users', post.userId);
+      await updateDoc(userRef, {
+        totalPosts: increment(1),
+      });
+
+      // Return the created post
+      const newPost: Post = {
+        id: docRef.id,
+        userId: post.userId,
+        userName: post.userName,
+        userProfilePicture: post.userProfilePicture,
+        description: post.description,
+        media: uploadedMedia,
+        likes: 0,
+        likedBy: [],
+        timestamp: new Date(),
+      };
+
+      return newPost;
+    } catch (error) {
+      console.error('Error creating post:', error);
+      throw error;
+    }
   }
 
   async deletePost(postId: string): Promise<void> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 500));
+    try {
+      const postRef = doc(db, 'posts', postId);
+      const postDoc = await getDoc(postRef);
 
-    this.posts = this.posts.filter(post => post.id !== postId);
-    this.savePosts();
+      if (!postDoc.exists()) {
+        throw new Error('Post not found');
+      }
+
+      const postData = postDoc.data();
+
+      // Delete media files from Storage
+      for (const mediaItem of postData.media) {
+        try {
+          // Extract storage path from URL
+          const url = new URL(mediaItem.url);
+          const pathMatch = url.pathname.match(/\/o\/(.+?)\?/);
+          if (pathMatch) {
+            const storagePath = decodeURIComponent(pathMatch[1]);
+            const storageRef = ref(storage, storagePath);
+            await deleteObject(storageRef);
+          }
+        } catch (error) {
+          console.error('Error deleting media file:', error);
+        }
+      }
+
+      // Delete post document
+      await deleteDoc(postRef);
+
+      // Update user's total posts count
+      const userRef = doc(db, 'users', postData.userId);
+      await updateDoc(userRef, {
+        totalPosts: increment(-1),
+      });
+    } catch (error) {
+      console.error('Error deleting post:', error);
+      throw error;
+    }
   }
 
   async likePost(postId: string, userId: string): Promise<void> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 300));
+    try {
+      const postRef = doc(db, 'posts', postId);
+      const postDoc = await getDoc(postRef);
 
-    const post = this.posts.find(p => p.id === postId);
-    if (!post) return;
+      if (!postDoc.exists()) {
+        throw new Error('Post not found');
+      }
 
-    const hasLiked = post.likedBy.includes(userId);
+      const postData = postDoc.data();
+      const hasLiked = postData.likedBy?.includes(userId);
 
-    if (hasLiked) {
-      // Unlike
-      post.likedBy = post.likedBy.filter(id => id !== userId);
-      post.likes = Math.max(0, post.likes - 1);
-    } else {
-      // Like
-      post.likedBy.push(userId);
-      post.likes += 1;
+      if (hasLiked) {
+        // Unlike
+        await updateDoc(postRef, {
+          likedBy: arrayRemove(userId),
+          likes: increment(-1),
+        });
+      } else {
+        // Like
+        await updateDoc(postRef, {
+          likedBy: arrayUnion(userId),
+          likes: increment(1),
+        });
+      }
+    } catch (error) {
+      console.error('Error liking post:', error);
+      throw error;
     }
-
-    this.savePosts();
   }
 
   async getUserPosts(userId: string): Promise<Post[]> {
-    // Simulate network delay
-    await new Promise(resolve => setTimeout(resolve, 600));
+    try {
+      const postsRef = collection(db, 'posts');
+      const q = query(
+        postsRef,
+        where('userId', '==', userId),
+        orderBy('timestamp', 'desc')
+      );
 
-    return this.posts
-      .filter(post => post.userId === userId)
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+      const querySnapshot = await getDocs(q);
+      const posts: Post[] = [];
+
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        posts.push({
+          id: doc.id,
+          userId: data.userId,
+          userName: data.userName,
+          userProfilePicture: data.userProfilePicture,
+          description: data.description,
+          media: data.media,
+          likes: data.likes || 0,
+          likedBy: data.likedBy || [],
+          timestamp: data.timestamp?.toDate() || new Date(),
+        });
+      });
+
+      return posts;
+    } catch (error) {
+      console.error('Error getting user posts:', error);
+      throw error;
+    }
   }
 }
 
-export const postService = new MockPostService();
+export const postService = new FirebasePostService();
