@@ -113,21 +113,25 @@ export function UploadFlow() {
           blob = await mediaService.compressImage(sf.file, 1920, 0.8);
         }
 
-        // Convert blob to data URL for mock storage
-        const reader = new FileReader();
-        const dataUrl = await new Promise<string>((resolve) => {
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(blob);
-        });
+        // Create blob URL for the compressed media
+        const blobUrl = URL.createObjectURL(blob);
 
-        compressedMedia.push({
+        // For videos, we need to handle the thumbnail
+        // The thumbnail will be uploaded to Firebase Storage by postService
+        // So we pass the blob URL which will be detected and uploaded
+        const mediaItem: MediaItem = {
           id: `media-${Date.now()}-${i}`,
           type: sf.isVideo ? 'video' : 'image',
-          url: dataUrl,
-          thumbnailUrl: sf.isVideo ? sf.preview : undefined,
-          duration: sf.duration,
+          url: blobUrl,
           fileSize: blob.size,
-        });
+        };
+
+        // Only add duration for videos if it exists
+        if (sf.isVideo && sf.duration !== undefined) {
+          mediaItem.duration = sf.duration;
+        }
+
+        compressedMedia.push(mediaItem);
       }
 
       setIsCompressing(false);
