@@ -173,7 +173,6 @@ class FirebasePostService implements PostService {
         totalPosts: increment(1),
         storageUsed: increment(totalMediaSize),
       });
-      });
 
       // Return the created post
       const newPost: Post = {
