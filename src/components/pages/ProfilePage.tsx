@@ -8,6 +8,7 @@ import type { Post } from '../../types/models';
 import { Button } from '../shared/Button';
 import { LoadingSpinner } from '../shared/LoadingSpinner';
 import { Card } from '../shared/Card';
+import { StorageIndicator } from '../shared/StorageIndicator';
 import './ProfilePage.css';
 
 export function ProfilePage() {
@@ -116,7 +117,18 @@ export function ProfilePage() {
             </p>
           </div>
         </div>
-        {isOwnProfile && (
+        {isOwnProfile && profileUser && (
+          <>
+            <StorageIndicator 
+              storageUsed={profileUser.storageUsed} 
+              storageLimit={profileUser.storageLimit}
+            />
+            <Button variant="secondary" onClick={handleSignOut} className="profile-signout">
+              sign out
+            </Button>
+          </>
+        )}
+        {!isOwnProfile && (
           <Button variant="secondary" onClick={handleSignOut} className="profile-signout">
             sign out
           </Button>

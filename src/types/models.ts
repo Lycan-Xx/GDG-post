@@ -6,6 +6,8 @@ export interface User {
   joinDate: Date;
   totalPosts: number;
   totalLikes: number;
+  storageUsed: number;
+  storageLimit: number;
 }
 
 export interface MediaItem {

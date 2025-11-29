@@ -77,6 +77,30 @@ class FirebasePostService implements PostService {
 
   async createPost(post: Omit<Post, 'id' | 'timestamp'>): Promise<Post> {
     try {
+      // Calculate total media size
+      const totalMediaSize = post.media.reduce((sum, media) => sum + media.fileSize, 0);
+
+      // Check storage limit (50MB)
+      const STORAGE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
+      const userRef = doc(db, 'users', post.userId);
+      const userDoc = await getDoc(userRef);
+      
+      if (!userDoc.exists()) {
+        throw new Error('User not found');
+      }
+
+      const userData = userDoc.data();
+      const currentStorageUsed = userData.storageUsed || 0;
+
+      // Check if user has enough storage
+      if (currentStorageUsed + totalMediaSize > STORAGE_LIMIT) {
+        const remainingStorage = STORAGE_LIMIT - currentStorageUsed;
+        const remainingMB = (remainingStorage / (1024 * 1024)).toFixed(2);
+        throw new Error(
+          `Storage limit exceeded. You have ${remainingMB}MB remaining out of 50MB.`
+        );
+      }
+
       // Upload media files to Firebase Storage
       const uploadedMedia: MediaItem[] = [];
 
@@ -144,10 +168,11 @@ class FirebasePostService implements PostService {
 
       const docRef = await addDoc(collection(db, 'posts'), postData);
 
-      // Update user's total posts count
-      const userRef = doc(db, 'users', post.userId);
+      // Update user's total posts count and storage used
       await updateDoc(userRef, {
         totalPosts: increment(1),
+        storageUsed: increment(totalMediaSize),
+      });
       });
 
       // Return the created post
@@ -181,6 +206,9 @@ class FirebasePostService implements PostService {
 
       const postData = postDoc.data();
 
+      // Calculate total media size to free up storage
+      const totalMediaSize = postData.media.reduce((sum: number, media: any) => sum + (media.fileSize || 0), 0);
+
       // Delete media files from Storage
       for (const mediaItem of postData.media) {
         try {
@@ -200,10 +228,11 @@ class FirebasePostService implements PostService {
       // Delete post document
       await deleteDoc(postRef);
 
-      // Update user's total posts count
+      // Update user's total posts count and storage used
       const userRef = doc(db, 'users', postData.userId);
       await updateDoc(userRef, {
         totalPosts: increment(-1),
+        storageUsed: increment(-totalMediaSize),
       });
     } catch (error) {
       console.error('Error deleting post:', error);

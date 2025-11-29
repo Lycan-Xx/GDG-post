@@ -4,6 +4,9 @@ import { auth, googleProvider, db } from '../config/firebase';
 import type { User } from '../types/models';
 import type { AuthService } from '../types/services';
 
+const STORAGE_LIMIT_MB = 50;
+const STORAGE_LIMIT = STORAGE_LIMIT_MB * 1024 * 1024; // 50MB in bytes
+
 class FirebaseAuthService implements AuthService {
   private currentUserCache: User | null = null;
 
@@ -28,6 +31,8 @@ class FirebaseAuthService implements AuthService {
           joinDate: new Date(),
           totalPosts: 0,
           totalLikes: 0,
+          storageUsed: 0,
+          storageLimit: STORAGE_LIMIT,
         };
 
         await setDoc(userDocRef, {
@@ -45,6 +50,8 @@ class FirebaseAuthService implements AuthService {
           joinDate: userData.joinDate?.toDate() || new Date(),
           totalPosts: userData.totalPosts || 0,
           totalLikes: userData.totalLikes || 0,
+          storageUsed: userData.storageUsed || 0,
+          storageLimit: userData.storageLimit || STORAGE_LIMIT,
         };
       }
 
@@ -88,6 +95,8 @@ class FirebaseAuthService implements AuthService {
               joinDate: userData.joinDate?.toDate() || new Date(),
               totalPosts: userData.totalPosts || 0,
               totalLikes: userData.totalLikes || 0,
+              storageUsed: userData.storageUsed || 0,
+              storageLimit: userData.storageLimit || STORAGE_LIMIT,
             };
             this.currentUserCache = user;
             callback(user);
