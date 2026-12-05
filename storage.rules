@@ -16,12 +16,11 @@ service firebase.storage {
           || request.resource.contentType.matches('video/.*');
     }
 
-    // The app reserves space on the user's profile before uploading, so by the
-    // time a file arrives, storageUsed already includes it. Refuse uploads once
-    // the user is at or over quota.
-    function hasQuota(userId) {
-      return firestore.get(/databases/(default)/documents/users/$(userId)).data.get('storageUsed', 0) <= storageLimit();
-    }
+    // TODO: once the Storage service agent has roles/firebaserules.firestoreServiceAgent,
+    // also refuse uploads when the user is over quota:
+    //   && firestore.get(/databases/(default)/documents/users/$(userId))
+    //        .data.get('storageUsed', 0) <= storageLimit()
+    // Without that IAM role, firestore.get() fails and every upload is denied.
 
     match /posts/{userId}/{fileName} {
       allow read: if true;
@@ -29,8 +28,7 @@ service firebase.storage {
       allow create: if isSignedIn()
                     && request.auth.uid == userId
                     && request.resource.size <= storageLimit()
-                    && isValidFileType()
-                    && hasQuota(userId);
+                    && isValidFileType();
 
       allow delete: if isSignedIn()
                     && request.auth.uid == userId;
