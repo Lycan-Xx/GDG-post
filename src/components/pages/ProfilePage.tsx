@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePosts } from '../../contexts/PostContext';
 import { postService } from '../../services/postService';
+import { albumService } from '../../services/albumService';
 import type { Post } from '../../types/models';
 import { Button } from '../shared/Button';
 import { LoadingSpinner } from '../shared/LoadingSpinner';
@@ -20,6 +21,14 @@ export function ProfilePage() {
   const [userPosts, setUserPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [lockedAlbumIds, setLockedAlbumIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    albumService
+      .getAlbums()
+      .then((albums) => setLockedAlbumIds(new Set(albums.filter((a) => a.locked).map((a) => a.id))))
+      .catch((error) => console.error('Failed to load albums:', error));
+  }, []);
 
   const isOwnProfile = currentUser?.id === userId;
   const profileUser = isOwnProfile ? currentUser : null;
@@ -43,7 +52,7 @@ export function ProfilePage() {
   }, [userId]);
 
   const handleBack = () => {
-    navigate('/timeline');
+    navigate('/albums');
   };
 
   const handleSignOut = async () => {
@@ -93,7 +102,7 @@ export function ProfilePage() {
     <div className="profile-page">
       {/* Back Button */}
       <button className="profile-back-button" onClick={handleBack}>
-        ← Back to Timeline
+        ← Back to Albums
       </button>
 
       {/* Profile Header */}
@@ -178,7 +187,11 @@ export function ProfilePage() {
                   </div>
                 </div>
 
-                {isOwnProfile && (
+                {lockedAlbumIds.has(post.albumId) && (
+                  <span className="profile-post-archived" title="Archived: can't be deleted">🔒</span>
+                )}
+
+                {isOwnProfile && !lockedAlbumIds.has(post.albumId) && (
                   <button
                     className="profile-post-menu"
                     onClick={() => handleDeleteClick(post.id)}

@@ -19,11 +19,55 @@
   border-radius: var(--radius-lg);
 }
 
+.welcome-container {
+  box-shadow: 8px 8px 0 var(--color-border);
+}
+
+.welcome-brand {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.welcome-brand span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+}
+
+.welcome-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-sm);
+  text-align: center;
+}
+
+.welcome-eyebrow {
+  margin: 0;
+  padding: 2px var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .welcome-title {
   font-size: var(--font-size-title);
-  font-weight: var(--font-weight-regular);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   text-align: center;
   margin: 0;
+}
+
+.welcome-subtitle {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--color-text-secondary);
 }
 
 .welcome-error {

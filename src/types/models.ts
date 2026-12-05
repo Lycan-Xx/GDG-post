@@ -29,4 +29,17 @@ export interface Post {
   likes: number;
   likedBy: string[]; // Array of user IDs who liked this post
   timestamp: Date;
+  albumId: string;
+}
+
+export interface Album {
+  id: string;
+  title: string;
+  year: number;
+  locked: boolean; // archived: view and like only, no new uploads or deletes
+}
+
+export interface AlbumSummary extends Album {
+  postCount: number;
+  previews: MediaItem[]; // first media of the latest posts, for the folder thumbnail stack
 }

@@ -1,10 +1,12 @@
-import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useRef, useEffect } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePosts } from '../../contexts/PostContext';
 import { mediaService } from '../../services/mediaService';
 import { StorageLimitError } from '../../services/postService';
-import type { MediaItem } from '../../types/models';
+import { albumService } from '../../services/albumService';
+import { MAX_FILES_PER_POST, MAX_VIDEO_DURATION_SECONDS } from '../../config/limits';
+import type { Album, MediaItem } from '../../types/models';
 import { Button } from '../shared/Button';
 import { LoadingSpinner } from '../shared/LoadingSpinner';
 import './UploadFlow.css';
@@ -21,19 +23,33 @@ export function UploadFlow() {
   const { user } = useAuth();
   const { createPost } = usePosts();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { albumId = '' } = useParams<{ albumId: string }>();
+  // undefined = loading, null = no such album
+  const [album, setAlbum] = useState<Album | null | undefined>(undefined);
+  const albumPath = `/albums/${albumId}`;
+
+  useEffect(() => {
+    albumService
+      .getAlbum(albumId)
+      .then(setAlbum)
+      .catch((err) => {
+        console.error('Failed to load album:', err);
+        setAlbum(null);
+      });
+  }, [albumId]);
 
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
   const [description, setDescription] = useState('');
   const [isCompressing, setIsCompressing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [compressionProgress, setCompressionProgress] = useState({ current: 0, total: 0 });
+  const [compressionProgress, setCompressionProgress] = useState({ current: 0, total: 0, percent: 0 });
   const [error, setError] = useState<string | null>(null);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     
-    if (selectedFiles.length + files.length > 3) {
-      setError('Maximum 3 files allowed');
+    if (selectedFiles.length + files.length > MAX_FILES_PER_POST) {
+      setError(`Maximum ${MAX_FILES_PER_POST} files per post`);
       return;
     }
 
@@ -52,8 +68,12 @@ export function UploadFlow() {
 
       if (isVideo) {
         try {
-          preview = await mediaService.generateThumbnail(file);
           duration = await mediaService.getVideoDuration(file);
+          if (duration > MAX_VIDEO_DURATION_SECONDS) {
+            setError(`Videos can be up to ${MAX_VIDEO_DURATION_SECONDS} seconds (this one is ${duration}s)`);
+            continue;
+          }
+          preview = await mediaService.generateThumbnail(file);
         } catch (err) {
           console.error('Failed to process video:', err);
           setError('Failed to process video');
@@ -87,31 +107,35 @@ export function UploadFlow() {
 
   const handleCancel = () => {
     selectedFiles.forEach(sf => URL.revokeObjectURL(sf.preview));
-    navigate('/timeline');
+    navigate(albumPath);
   };
 
   const handleReturn = () => {
-    navigate('/timeline');
+    navigate(albumPath);
   };
 
   const handlePublish = async () => {
     if (!user || selectedFiles.length === 0) return;
 
     setIsCompressing(true);
-    setCompressionProgress({ current: 0, total: selectedFiles.length });
+    setCompressionProgress({ current: 0, total: selectedFiles.length, percent: 0 });
+    // Compression errors carry a useful message (e.g. "video too long"); network errors don't
+    let stage: 'compress' | 'upload' = 'compress';
 
     try {
       const compressedMedia: MediaItem[] = [];
 
       for (let i = 0; i < selectedFiles.length; i++) {
         const sf = selectedFiles[i];
-        setCompressionProgress({ current: i + 1, total: selectedFiles.length });
+        setCompressionProgress({ current: i + 1, total: selectedFiles.length, percent: 0 });
 
         let blob: Blob;
         if (sf.isVideo) {
-          blob = await mediaService.compressVideo(sf.file);
+          blob = await mediaService.compressVideo(sf.file, (progress) =>
+            setCompressionProgress({ current: i + 1, total: selectedFiles.length, percent: Math.round(progress * 100) })
+          );
         } else {
-          blob = await mediaService.compressImage(sf.file, 1920, 0.8);
+          blob = await mediaService.compressImage(sf.file);
         }
 
         // Create blob URL for the compressed media
@@ -137,6 +161,7 @@ export function UploadFlow() {
 
       setIsCompressing(false);
       setIsUploading(true);
+      stage = 'upload';
 
       await createPost({
         userId: user.id,
@@ -146,6 +171,7 @@ export function UploadFlow() {
         media: compressedMedia,
         likes: 0,
         likedBy: [],
+        albumId,
       });
 
       // Clean up
@@ -153,11 +179,11 @@ export function UploadFlow() {
 
       // Show success and navigate
       setIsUploading(false);
-      navigate('/timeline');
+      navigate(albumPath);
     } catch (err) {
       console.error('Upload failed:', err);
       setError(
-        err instanceof StorageLimitError
+        err instanceof StorageLimitError || (stage === 'compress' && err instanceof Error)
           ? err.message
           : 'Upload failed. Check your connection and try again.'
       );
@@ -166,13 +192,13 @@ export function UploadFlow() {
     }
   };
 
-  const canPublish = selectedFiles.length > 0 && !isCompressing && !isUploading;
+  const canPublish = selectedFiles.length > 0 && !isCompressing && !isUploading && album?.locked === false;
 
   return (
     <div className="upload-flow">
       {/* Return Button */}
       <button className="upload-return-button" onClick={handleReturn}>
-        ← Back to Timeline
+        ← Back to {album?.title ?? 'album'}
       </button>
 
       <div className="upload-container">
@@ -181,7 +207,7 @@ export function UploadFlow() {
           <Button variant="secondary" onClick={handleCancel}>
             Cancel
           </Button>
-          <h2 className="upload-title">Create Post</h2>
+          <h2 className="upload-title">{album ? `Post to ${album.title}` : 'Create Post'}</h2>
           <div style={{ width: '80px' }} /> {/* Spacer for centering */}
         </div>
 
@@ -196,7 +222,14 @@ export function UploadFlow() {
         />
 
         {/* Content */}
-        {selectedFiles.length === 0 ? (
+        {album === null || album?.locked ? (
+          <div className="upload-empty">
+            <p className="upload-empty-text">
+              {album === null ? "This album doesn't exist." : `${album.title} is archived and no longer accepts uploads.`}
+            </p>
+            <Button onClick={() => navigate('/albums')}>Back to albums</Button>
+          </div>
+        ) : selectedFiles.length === 0 ? (
           // Initial state - file selection
           <div className="upload-empty">
             <p className="upload-empty-text">Select photos or videos to share</p>
@@ -232,7 +265,7 @@ export function UploadFlow() {
                 </div>
               ))}
 
-              {selectedFiles.length < 3 && (
+              {selectedFiles.length < MAX_FILES_PER_POST && (
                 <button className="upload-add-more" onClick={handleAddMore}>
                   <span className="upload-add-icon">+</span>
                   <span>Add More</span>
@@ -263,7 +296,8 @@ export function UploadFlow() {
               <div className="upload-progress">
                 <LoadingSpinner size="small" />
                 <span>
-                  Compressing... {compressionProgress.current}/{compressionProgress.total} complete
+                  Compressing {compressionProgress.current}/{compressionProgress.total}
+                  {compressionProgress.percent > 0 && ` (${compressionProgress.percent}%)`}...
                 </span>
               </div>
             )}

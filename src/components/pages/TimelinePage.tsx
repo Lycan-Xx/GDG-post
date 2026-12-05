@@ -1,16 +1,33 @@
-import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePosts } from '../../contexts/PostContext';
 import { PostCardSkeleton } from '../shared/SkeletonLoader';
 import { PostCard } from '../PostCard/PostCard';
+import { albumService } from '../../services/albumService';
+import type { Album } from '../../types/models';
 import './TimelinePage.css';
+import './AlbumsPage.css';
 
 export function TimelinePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { posts, loading, refreshPosts, loadMorePosts, likePost } = usePosts();
   const observerTarget = useRef<HTMLDivElement>(null);
+  const { albumId = '' } = useParams<{ albumId: string }>();
+  // undefined = loading, null = no such album
+  const [album, setAlbum] = useState<Album | null | undefined>(undefined);
+
+  useEffect(() => {
+    setAlbum(undefined);
+    albumService
+      .getAlbum(albumId)
+      .then(setAlbum)
+      .catch((error) => {
+        console.error('Failed to load album:', error);
+        setAlbum(null);
+      });
+  }, [albumId]);
 
   // Load initial posts
   useEffect(() => {
@@ -54,8 +71,10 @@ export function TimelinePage() {
   };
 
   const handleUploadClick = () => {
-    navigate('/upload');
+    navigate(`/albums/${albumId}/upload`);
   };
+
+  const canUpload = album != null && !album.locked;
 
   const handleLike = (postId: string) => {
     likePost(postId);
@@ -69,7 +88,12 @@ export function TimelinePage() {
     <div className="timeline-page">
       {/* Header */}
       <header className="timeline-header">
-        <h1 className="timeline-logo">GDG Post</h1>
+        <div className="album-header-left">
+          <button className="album-back-button" onClick={() => navigate('/albums')}>
+            ← Albums
+          </button>
+          <h1 className="timeline-logo">{album?.title ?? ''}</h1>
+        </div>
         <button 
           className="timeline-profile-button"
           onClick={handleOwnProfileClick}
@@ -84,7 +108,11 @@ export function TimelinePage() {
         </button>
       </header>
 
-
+      {album?.locked && (
+        <div className="album-archived-banner">
+          🔒 This album is archived: you can view and like posts, but not upload or delete.
+        </div>
+      )}
 
       {/* Posts Feed */}
       <main className="timeline-feed">
@@ -95,10 +123,14 @@ export function TimelinePage() {
             <PostCardSkeleton />
             <PostCardSkeleton />
           </>
+        ) : album === null ? (
+          <div className="timeline-empty">
+            <p>This album doesn't exist.</p>
+          </div>
         ) : posts.length === 0 ? (
           // Empty state
           <div className="timeline-empty">
-            <p>No posts yet. Be the first to share!</p>
+            <p>{canUpload ? 'No posts yet. Be the first to share!' : 'No posts in this album.'}</p>
           </div>
         ) : (
           // Posts list
@@ -121,15 +153,17 @@ export function TimelinePage() {
         )}
       </main>
 
-      {/* Floating Upload Button */}
-      <button 
-        className="timeline-upload-button"
-        onClick={handleUploadClick}
-        aria-label="Upload post"
-      >
-        <span className="upload-icon">+</span>
-        <span className="upload-text">upload</span>
-      </button>
+      {/* Floating Upload Button (open albums only) */}
+      {canUpload && (
+        <button
+          className="timeline-upload-button"
+          onClick={handleUploadClick}
+          aria-label="Upload post"
+        >
+          <span className="upload-icon">+</span>
+          <span className="upload-text">upload</span>
+        </button>
+      )}
     </div>
   );
 }

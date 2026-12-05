@@ -23,8 +23,7 @@ export function FullScreenGallery() {
 
       setLoading(true);
       try {
-        const posts = await postService.getPosts(100, 0);
-        const foundPost = posts.find(p => p.id === postId);
+        const foundPost = await postService.getPost(postId);
         if (foundPost) {
           setPost(foundPost);
           // Set initial index from location state if provided

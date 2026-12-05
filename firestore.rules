@@ -35,16 +35,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Year folders. Managed from the Firebase console: set locked = true to archive a year.
+    match /albums/{albumId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    function isOpenAlbum(albumId) {
+      return albumId is string
+          && exists(/databases/$(database)/documents/albums/$(albumId))
+          && get(/databases/$(database)/documents/albums/$(albumId)).data.locked == false;
+    }
+
     match /posts/{postId} {
       allow read: if true;
 
+      // New posts only go into an open (unlocked) album
       allow create: if isSignedIn()
-                    && request.resource.data.userId == request.auth.uid;
+                    && request.resource.data.userId == request.auth.uid
+                    && isOpenAlbum(request.resource.data.get('albumId', null));
 
+      // Posts in archived albums can't be deleted (posts from before albums count as DevFest 2025)
       allow delete: if isSignedIn()
-                    && resource.data.userId == request.auth.uid;
+                    && resource.data.userId == request.auth.uid
+                    && isOpenAlbum(resource.data.get('albumId', 'devfest-2025'));
 
-      // Other users may only like/unlike; nobody can rewrite media sizes
+      // Liking works in every album, archived included. Nothing else can change,
+      // so nobody can move posts between albums or rewrite media sizes
       // (which would let an owner shrink their own storage bill on delete)
       allow update: if isSignedIn()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']);

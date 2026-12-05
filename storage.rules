@@ -11,6 +11,11 @@ service firebase.storage {
       return 50 * 1024 * 1024;
     }
 
+    // Largest single file after in-browser compression (MAX_UPLOAD_FILE_BYTES)
+    function maxFileSize() {
+      return 20 * 1024 * 1024;
+    }
+
     function isValidFileType() {
       return request.resource.contentType.matches('image/.*')
           || request.resource.contentType.matches('video/.*');
@@ -27,7 +32,7 @@ service firebase.storage {
 
       allow create: if isSignedIn()
                     && request.auth.uid == userId
-                    && request.resource.size <= storageLimit()
+                    && request.resource.size <= maxFileSize()
                     && isValidFileType();
 
       allow delete: if isSignedIn()

@@ -1,0 +1,183 @@
+.albums-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.albums-main {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--spacing-lg);
+}
+
+.albums-heading {
+  font-size: var(--font-size-heading);
+  font-weight: var(--font-weight-regular);
+  margin: 0 0 var(--spacing-lg);
+}
+
+.albums-message {
+  display: flex;
+  justify-content: center;
+  padding: var(--spacing-2xl);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.albums-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--spacing-xl);
+}
+
+/* Folder card */
+.album-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+}
+
+.album-card:hover,
+.album-card:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: 6px 6px 0 var(--color-border);
+  outline: none;
+}
+
+/* Stacked photo preview */
+.album-stack {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  margin: var(--spacing-sm) var(--spacing-md) var(--spacing-xs);
+}
+
+.album-stack-photo {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--color-background);
+  outline: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #EEE;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  transition: transform var(--transition-normal);
+}
+
+.album-stack-photo img,
+.album-stack-photo video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+/* Fan the photos out; the last child is the top (newest) photo */
+.album-stack-3 .album-stack-photo:nth-child(1) { transform: rotate(-7deg) translate(-6px, 4px); }
+.album-stack-3 .album-stack-photo:nth-child(2) { transform: rotate(5deg) translate(6px, 2px); }
+.album-stack-2 .album-stack-photo:nth-child(1) { transform: rotate(-5deg) translate(-4px, 3px); }
+
+.album-card:hover .album-stack-3 .album-stack-photo:nth-child(1) { transform: rotate(-11deg) translate(-14px, 6px); }
+.album-card:hover .album-stack-3 .album-stack-photo:nth-child(2) { transform: rotate(9deg) translate(14px, 3px); }
+.album-card:hover .album-stack-2 .album-stack-photo:nth-child(1) { transform: rotate(-9deg) translate(-12px, 5px); }
+
+.album-stack-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-xs);
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+}
+
+.album-stack-empty span {
+  font-size: 48px;
+}
+
+.album-badge {
+  position: absolute;
+  top: var(--spacing-sm);
+  left: var(--spacing-sm);
+  z-index: 2;
+  padding: 2px var(--spacing-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.album-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.album-title {
+  font-size: 20px;
+  font-weight: var(--font-weight-bold);
+}
+
+.album-meta {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+/* Album page header (shared with TimelinePage) */
+.album-header-left {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  min-width: 0;
+}
+
+.album-back-button {
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-background);
+  padding: var(--spacing-xs) var(--spacing-md);
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.album-back-button:hover {
+  background: var(--color-button-hover);
+}
+
+.album-archived-banner {
+  max-width: 600px;
+  width: calc(100% - 2 * var(--spacing-lg));
+  margin: var(--spacing-lg) auto 0;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  text-align: center;
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 768px) {
+  .albums-page .timeline-profile-name {
+    display: none;
+  }
+
+  .albums-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--spacing-lg);
+  }
+}

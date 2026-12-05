@@ -21,6 +21,7 @@ import type { DocumentReference, DocumentSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../config/firebase';
 import { STORAGE_LIMIT_BYTES, STORAGE_LIMIT_MB } from '../config/limits';
+import { LEGACY_ALBUM_ID } from '../config/albums';
 import type { Post, MediaItem } from '../types/models';
 import type { PostService } from '../types/services';
 
@@ -35,7 +36,7 @@ export class StorageLimitError extends Error {
 class FirebasePostService implements PostService {
   private lastVisible: DocumentSnapshot | null = null;
 
-  async getPosts(limitCount: number, offset: number): Promise<Post[]> {
+  async getPosts(limitCount: number, offset: number, albumId: string): Promise<Post[]> {
     try {
       const postsRef = collection(db, 'posts');
       let q;
@@ -43,11 +44,12 @@ class FirebasePostService implements PostService {
       if (offset === 0) {
         // First page
         this.lastVisible = null;
-        q = query(postsRef, orderBy('timestamp', 'desc'), limit(limitCount));
+        q = query(postsRef, where('albumId', '==', albumId), orderBy('timestamp', 'desc'), limit(limitCount));
       } else if (this.lastVisible) {
         // Subsequent pages
         q = query(
           postsRef,
+          where('albumId', '==', albumId),
           orderBy('timestamp', 'desc'),
           startAfter(this.lastVisible),
           limit(limitCount)
@@ -75,6 +77,7 @@ class FirebasePostService implements PostService {
           likes: data.likes || 0,
           likedBy: data.likedBy || [],
           timestamp: data.timestamp?.toDate() || new Date(),
+          albumId: data.albumId ?? LEGACY_ALBUM_ID,
         });
       });
 
@@ -164,6 +167,7 @@ class FirebasePostService implements PostService {
         likes: 0,
         likedBy: [],
         timestamp: serverTimestamp(),
+        albumId: post.albumId,
       };
 
       const docRef = await addDoc(collection(db, 'posts'), postData);
@@ -270,6 +274,24 @@ class FirebasePostService implements PostService {
     }
   }
 
+  async getPost(postId: string): Promise<Post | null> {
+    const snapshot = await getDoc(doc(db, 'posts', postId));
+    if (!snapshot.exists()) return null;
+    const data = snapshot.data();
+    return {
+      id: snapshot.id,
+      userId: data.userId,
+      userName: data.userName,
+      userProfilePicture: data.userProfilePicture,
+      description: data.description,
+      media: data.media,
+      likes: data.likes || 0,
+      likedBy: data.likedBy || [],
+      timestamp: data.timestamp?.toDate() || new Date(),
+      albumId: data.albumId ?? LEGACY_ALBUM_ID,
+    };
+  }
+
   async getUserPosts(userId: string): Promise<Post[]> {
     try {
       const postsRef = collection(db, 'posts');
@@ -294,6 +316,7 @@ class FirebasePostService implements PostService {
           likes: data.likes || 0,
           likedBy: data.likedBy || [],
           timestamp: data.timestamp?.toDate() || new Date(),
+          albumId: data.albumId ?? LEGACY_ALBUM_ID,
         });
       });
 

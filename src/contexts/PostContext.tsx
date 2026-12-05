@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useCallback } from 'react';
+import { useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { Post } from '../types/models';
 import type { PostContextValue } from '../types/props';
@@ -11,6 +12,8 @@ const POSTS_PER_PAGE = 10;
 
 export function PostProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  // The feed shows one album at a time, taken from the /albums/:albumId route
+  const { albumId = '' } = useParams<{ albumId: string }>();
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -19,7 +22,7 @@ export function PostProvider({ children }: { children: ReactNode }) {
   const refreshPosts = useCallback(async () => {
     setLoading(true);
     try {
-      const newPosts = await postService.getPosts(POSTS_PER_PAGE, 0);
+      const newPosts = await postService.getPosts(POSTS_PER_PAGE, 0, albumId);
       setPosts(newPosts);
       setOffset(POSTS_PER_PAGE);
       setHasMore(newPosts.length === POSTS_PER_PAGE);
@@ -28,14 +31,14 @@ export function PostProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [albumId]);
 
   const loadMorePosts = useCallback(async () => {
     if (loading || !hasMore) return;
 
     setLoading(true);
     try {
-      const newPosts = await postService.getPosts(POSTS_PER_PAGE, offset);
+      const newPosts = await postService.getPosts(POSTS_PER_PAGE, offset, albumId);
       if (newPosts.length === 0) {
         setHasMore(false);
       } else {
@@ -48,7 +51,7 @@ export function PostProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, [loading, hasMore, offset]);
+  }, [loading, hasMore, offset, albumId]);
 
   const createPost = useCallback(async (post: Omit<Post, 'id' | 'timestamp'>) => {
     try {

@@ -45,7 +45,19 @@ export function WelcomeScreen() {
   return (
     <div className="welcome-screen">
       <div className="welcome-container">
-        <h1 className="welcome-title">social post app</h1>
+        <div className="welcome-brand" aria-hidden="true">
+          <span style={{ background: '#4285F4' }} />
+          <span style={{ background: '#EA4335' }} />
+          <span style={{ background: '#FBBC05' }} />
+          <span style={{ background: '#34A853' }} />
+        </div>
+        <div className="welcome-heading">
+          <p className="welcome-eyebrow">GDG · DevFest</p>
+          <h1 className="welcome-title">DevFest Memories</h1>
+          <p className="welcome-subtitle">
+            Every photo and clip from every DevFest, saved in albums by year.
+          </p>
+        </div>
         
         {error && (
           <div className="welcome-error">

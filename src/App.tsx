@@ -4,6 +4,7 @@ import { PostProvider } from './contexts/PostContext';
 import { WelcomeScreen } from './components/pages/WelcomeScreen';
 import { TimelinePage } from './components/pages/TimelinePage';
 import { ProfilePage } from './components/pages/ProfilePage';
+import { AlbumsPage } from './components/pages/AlbumsPage';
 import { UploadFlow } from './components/UploadFlow/UploadFlow';
 import { FullScreenGallery } from './components/FullScreenGallery/FullScreenGallery';
 import { LoadingSpinner } from './components/shared/LoadingSpinner';
@@ -53,11 +54,19 @@ function AppRoutes() {
       <Route 
         path="/" 
         element={
-          isAuthenticated ? <Navigate to="/timeline" replace /> : <WelcomeScreen />
+          isAuthenticated ? <Navigate to="/albums" replace /> : <WelcomeScreen />
         } 
       />
       <Route
-        path="/timeline"
+        path="/albums"
+        element={
+          <ProtectedRoute>
+            <AlbumsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/albums/:albumId"
         element={
           <ProtectedRoute>
             <PostProvider>
@@ -67,7 +76,7 @@ function AppRoutes() {
         }
       />
       <Route
-        path="/upload"
+        path="/albums/:albumId/upload"
         element={
           <ProtectedRoute>
             <PostProvider>
@@ -76,6 +85,9 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
+      {/* Old links from before albums existed */}
+      <Route path="/timeline" element={<Navigate to="/albums" replace />} />
+      <Route path="/upload" element={<Navigate to="/albums" replace />} />
       <Route
         path="/profile/:userId"
         element={
