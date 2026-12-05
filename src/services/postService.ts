@@ -15,12 +15,22 @@ import {
   arrayRemove,
   increment,
   serverTimestamp,
-  DocumentSnapshot,
+  runTransaction,
 } from 'firebase/firestore';
+import type { DocumentReference, DocumentSnapshot } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 import { db, storage } from '../config/firebase';
+import { STORAGE_LIMIT_BYTES, STORAGE_LIMIT_MB } from '../config/limits';
 import type { Post, MediaItem } from '../types/models';
 import type { PostService } from '../types/services';
+
+/** Thrown when an upload would take the user past their storage quota. */
+export class StorageLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StorageLimitError';
+  }
+}
 
 class FirebasePostService implements PostService {
   private lastVisible: DocumentSnapshot | null = null;
@@ -76,85 +86,75 @@ class FirebasePostService implements PostService {
   }
 
   async createPost(post: Omit<Post, 'id' | 'timestamp'>): Promise<Post> {
-    try {
-      // Calculate total media size
-      const totalMediaSize = post.media.reduce((sum, media) => sum + media.fileSize, 0);
+    const userRef = doc(db, 'users', post.userId);
 
-      // Check storage limit (50MB)
-      const STORAGE_LIMIT = 50 * 1024 * 1024; // 50MB in bytes
-      const userRef = doc(db, 'users', post.userId);
-      const userDoc = await getDoc(userRef);
-      
+    // Read every new file up front so the quota is charged for the real bytes uploaded.
+    const blobs = new Map<string, Blob>();
+    for (const mediaItem of post.media) {
+      if (mediaItem.url.startsWith('blob:')) {
+        const response = await fetch(mediaItem.url);
+        blobs.set(mediaItem.id, await response.blob());
+      }
+    }
+    const totalMediaSize = post.media.reduce(
+      (sum, media) => sum + (blobs.get(media.id)?.size ?? media.fileSize),
+      0
+    );
+
+    // Reserve the space atomically before uploading, so two uploads running at
+    // the same time can't both pass the check and push the user past the limit.
+    await runTransaction(db, async (tx) => {
+      const userDoc = await tx.get(userRef);
       if (!userDoc.exists()) {
         throw new Error('User not found');
       }
-
-      const userData = userDoc.data();
-      const currentStorageUsed = userData.storageUsed || 0;
-
-      // Check if user has enough storage
-      if (currentStorageUsed + totalMediaSize > STORAGE_LIMIT) {
-        const remainingStorage = STORAGE_LIMIT - currentStorageUsed;
-        const remainingMB = (remainingStorage / (1024 * 1024)).toFixed(2);
-        throw new Error(
-          `Storage limit exceeded. You have ${remainingMB}MB remaining out of 50MB.`
+      const currentStorageUsed = Math.max(0, userDoc.data().storageUsed || 0);
+      if (currentStorageUsed + totalMediaSize > STORAGE_LIMIT_BYTES) {
+        const remainingMB = (Math.max(0, STORAGE_LIMIT_BYTES - currentStorageUsed) / (1024 * 1024)).toFixed(2);
+        throw new StorageLimitError(
+          `Storage limit exceeded. You have ${remainingMB}MB remaining out of ${STORAGE_LIMIT_MB}MB.`
         );
       }
+      tx.update(userRef, { storageUsed: currentStorageUsed + totalMediaSize });
+    });
 
-      // Upload media files to Firebase Storage
+    const uploadedPaths: string[] = [];
+    try {
       const uploadedMedia: MediaItem[] = [];
 
       for (const mediaItem of post.media) {
-        // If the media URL is a blob URL, upload it
-        if (mediaItem.url.startsWith('blob:')) {
-          const response = await fetch(mediaItem.url);
-          const blob = await response.blob();
-          
+        const blob = blobs.get(mediaItem.id);
+        let url = mediaItem.url;
+        let fileSize = mediaItem.fileSize;
+
+        if (blob) {
           const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}`;
-          const fileExtension = blob.type.split('/')[1];
-          const storageRef = ref(storage, `posts/${post.userId}/${fileName}.${fileExtension}`);
-          
-          await uploadBytes(storageRef, blob);
-          const downloadURL = await getDownloadURL(storageRef);
+          const fileExtension = blob.type.split('/')[1] || 'bin';
+          const path = `posts/${post.userId}/${fileName}.${fileExtension}`;
+          const storageRef = ref(storage, path);
 
-          // Clean media item - remove undefined values for Firestore
-          const cleanMediaItem: any = {
-            id: mediaItem.id,
-            type: mediaItem.type,
-            url: downloadURL,
-            fileSize: mediaItem.fileSize,
-          };
-
-          // Only add optional fields if they have values
-          if (mediaItem.thumbnailUrl) {
-            cleanMediaItem.thumbnailUrl = mediaItem.thumbnailUrl;
-          }
-          if (mediaItem.duration !== undefined && mediaItem.duration !== null) {
-            cleanMediaItem.duration = mediaItem.duration;
-          }
-
-          uploadedMedia.push(cleanMediaItem);
-        } else {
-          // Clean existing media item
-          const cleanMediaItem: any = {
-            id: mediaItem.id,
-            type: mediaItem.type,
-            url: mediaItem.url,
-            fileSize: mediaItem.fileSize,
-          };
-
-          if (mediaItem.thumbnailUrl) {
-            cleanMediaItem.thumbnailUrl = mediaItem.thumbnailUrl;
-          }
-          if (mediaItem.duration !== undefined && mediaItem.duration !== null) {
-            cleanMediaItem.duration = mediaItem.duration;
-          }
-
-          uploadedMedia.push(cleanMediaItem);
+          await uploadBytes(storageRef, blob, { contentType: blob.type });
+          uploadedPaths.push(path);
+          url = await getDownloadURL(storageRef);
+          fileSize = blob.size;
         }
+
+        // Clean media item - Firestore rejects undefined values
+        const cleanMediaItem: MediaItem = {
+          id: mediaItem.id,
+          type: mediaItem.type,
+          url,
+          fileSize,
+        };
+        if (mediaItem.thumbnailUrl) {
+          cleanMediaItem.thumbnailUrl = mediaItem.thumbnailUrl;
+        }
+        if (mediaItem.duration !== undefined && mediaItem.duration !== null) {
+          cleanMediaItem.duration = mediaItem.duration;
+        }
+        uploadedMedia.push(cleanMediaItem);
       }
 
-      // Create post document in Firestore - clean data
       const postData = {
         userId: post.userId,
         userName: post.userName,
@@ -167,31 +167,33 @@ class FirebasePostService implements PostService {
       };
 
       const docRef = await addDoc(collection(db, 'posts'), postData);
+      await updateDoc(userRef, { totalPosts: increment(1) });
 
-      // Update user's total posts count and storage used
-      await updateDoc(userRef, {
-        totalPosts: increment(1),
-        storageUsed: increment(totalMediaSize),
-      });
-
-      // Return the created post
-      const newPost: Post = {
+      return {
         id: docRef.id,
-        userId: post.userId,
-        userName: post.userName,
-        userProfilePicture: post.userProfilePicture,
-        description: post.description,
-        media: uploadedMedia,
-        likes: 0,
-        likedBy: [],
+        ...postData,
         timestamp: new Date(),
       };
-
-      return newPost;
     } catch (error) {
       console.error('Error creating post:', error);
+      // Undo the reservation and remove any files that made it up, so failed
+      // uploads don't eat into the user's quota.
+      await Promise.allSettled(uploadedPaths.map((path) => deleteObject(ref(storage, path))));
+      await this.releaseStorage(userRef, totalMediaSize).catch((releaseError) =>
+        console.error('Error releasing reserved storage:', releaseError)
+      );
       throw error;
     }
+  }
+
+  /** Lowers the user's storageUsed by `bytes`, never below zero. */
+  private async releaseStorage(userRef: DocumentReference, bytes: number): Promise<void> {
+    await runTransaction(db, async (tx) => {
+      const userDoc = await tx.get(userRef);
+      if (!userDoc.exists()) return;
+      const current = userDoc.data().storageUsed || 0;
+      tx.update(userRef, { storageUsed: Math.max(0, current - bytes) });
+    });
   }
 
   async deletePost(postId: string): Promise<void> {
@@ -213,7 +215,7 @@ class FirebasePostService implements PostService {
         try {
           // Extract storage path from URL
           const url = new URL(mediaItem.url);
-          const pathMatch = url.pathname.match(/\/o\/(.+?)\?/);
+          const pathMatch = url.pathname.match(/\/o\/(.+)$/);
           if (pathMatch) {
             const storagePath = decodeURIComponent(pathMatch[1]);
             const storageRef = ref(storage, storagePath);
@@ -227,12 +229,10 @@ class FirebasePostService implements PostService {
       // Delete post document
       await deleteDoc(postRef);
 
-      // Update user's total posts count and storage used
+      // Update user's post count and free the storage (clamped at zero)
       const userRef = doc(db, 'users', postData.userId);
-      await updateDoc(userRef, {
-        totalPosts: increment(-1),
-        storageUsed: increment(-totalMediaSize),
-      });
+      await updateDoc(userRef, { totalPosts: increment(-1) });
+      await this.releaseStorage(userRef, totalMediaSize);
     } catch (error) {
       console.error('Error deleting post:', error);
       throw error;

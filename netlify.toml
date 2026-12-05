@@ -1,0 +1,26 @@
+# Serve Firebase's Google sign-in helper from this site's own domain instead of
+# trial-post.firebaseapp.com, which some ISPs route badly or block (the popup
+# stays blank until a VPN is used). Netlify fetches it server-side, so users'
+# browsers only ever talk to this domain and Google.
+#
+# Takes effect once VITE_FIREBASE_AUTH_DOMAIN is set to this site's domain and
+# https://<site-domain>/__/auth/handler is an authorized redirect URI on the
+# OAuth client in Google Cloud Console.
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://trial-post.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/__/firebase/*"
+  to = "https://trial-post.firebaseapp.com/__/firebase/:splat"
+  status = 200
+  force = true
+
+# Single-page app: let React Router handle deep links like /timeline or
+# /profile/<id> on refresh instead of Netlify returning 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

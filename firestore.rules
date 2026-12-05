@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Keep in sync with src/config/limits.ts and storage.rules
+    function storageLimit() {
+      return 50 * 1024 * 1024;
+    }
+
+    match /users/{userId} {
+      allow read: if true;
+
+      // New profiles start empty with the standard quota
+      allow create: if isOwner(userId)
+                    && request.resource.data.storageUsed == 0
+                    && request.resource.data.storageLimit == storageLimit()
+                    && request.resource.data.totalPosts == 0;
+
+      // storageUsed can never be pushed past the quota, and the quota itself
+      // can't be raised from the client
+      allow update: if isOwner(userId)
+                    && request.resource.data.get('storageUsed', 0) is int
+                    && request.resource.data.get('storageUsed', 0) >= 0
+                    && request.resource.data.get('storageUsed', 0) <= storageLimit()
+                    && request.resource.data.get('storageLimit', storageLimit()) == storageLimit();
+
+      allow delete: if false;
+    }
+
+    match /posts/{postId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+                    && request.resource.data.userId == request.auth.uid;
+
+      allow delete: if isSignedIn()
+                    && resource.data.userId == request.auth.uid;
+
+      // Other users may only like/unlike; nobody can rewrite media sizes
+      // (which would let an owner shrink their own storage bill on delete)
+      allow update: if isSignedIn()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy']);
+    }
+  }
+}

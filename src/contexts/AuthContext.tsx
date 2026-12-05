@@ -21,16 +21,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, []);
 
+  // Don't toggle the app-wide isLoading here: that swaps the router for a spinner,
+  // which unmounts WelcomeScreen and throws away its sign-in error message.
+  // WelcomeScreen tracks its own "signing in" state.
   const signIn = async () => {
-    setIsLoading(true);
     try {
       const user = await authService.signInWithGoogle();
       setUser(user);
     } catch (error) {
       console.error('Sign in failed:', error);
       throw error;
-    } finally {
-      setIsLoading(false);
     }
   };
 

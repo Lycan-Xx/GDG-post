@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePosts } from '../../contexts/PostContext';
 import { mediaService } from '../../services/mediaService';
+import { StorageLimitError } from '../../services/postService';
 import type { MediaItem } from '../../types/models';
 import { Button } from '../shared/Button';
 import { LoadingSpinner } from '../shared/LoadingSpinner';
@@ -155,7 +156,11 @@ export function UploadFlow() {
       navigate('/timeline');
     } catch (err) {
       console.error('Upload failed:', err);
-      setError('Upload failed. Check your connection and try again.');
+      setError(
+        err instanceof StorageLimitError
+          ? err.message
+          : 'Upload failed. Check your connection and try again.'
+      );
       setIsCompressing(false);
       setIsUploading(false);
     }

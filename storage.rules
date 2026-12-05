@@ -1,0 +1,39 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Keep in sync with src/config/limits.ts and firestore.rules
+    function storageLimit() {
+      return 50 * 1024 * 1024;
+    }
+
+    function isValidFileType() {
+      return request.resource.contentType.matches('image/.*')
+          || request.resource.contentType.matches('video/.*');
+    }
+
+    // The app reserves space on the user's profile before uploading, so by the
+    // time a file arrives, storageUsed already includes it. Refuse uploads once
+    // the user is at or over quota.
+    function hasQuota(userId) {
+      return firestore.get(/databases/(default)/documents/users/$(userId)).data.get('storageUsed', 0) <= storageLimit();
+    }
+
+    match /posts/{userId}/{fileName} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+                    && request.auth.uid == userId
+                    && request.resource.size <= storageLimit()
+                    && isValidFileType()
+                    && hasQuota(userId);
+
+      allow delete: if isSignedIn()
+                    && request.auth.uid == userId;
+    }
+  }
+}
