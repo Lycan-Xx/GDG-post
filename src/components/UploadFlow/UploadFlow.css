@@ -1,56 +1,176 @@
-.upload-flow {
-  min-height: 100vh;
+/* ---- Overlay + panel --------------------------------------------------
+   Desktop: centered dialog. Phones (<=768px): bottom sheet that opens
+   halfway (.upload-sheet--half) and can be dragged to full height. */
+
+.upload-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacing-lg);
+}
+
+.upload-overlay--closed {
+  pointer-events: none;
+}
+
+.upload-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+.upload-overlay--half .upload-backdrop,
+.upload-overlay--full .upload-backdrop {
+  opacity: 1;
+}
+
+.upload-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  max-height: min(88vh, 820px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 8px 8px 0 var(--color-border);
+  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease;
+}
+
+.upload-sheet--closed {
+  opacity: 0;
+  transform: translateY(24px) scale(0.97);
+}
+
+.upload-sheet-handle {
+  display: none;
+}
+
+.upload-sheet-header {
+  padding: var(--spacing-lg) var(--spacing-lg) 0;
+}
+
+.upload-sheet-titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+}
+
+.upload-title {
+  font-size: 24px;
+  font-weight: var(--font-weight-medium);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-sheet-close {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-background);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.upload-sheet-close:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.upload-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+}
+
+.upload-sheet-footer {
+  padding: 0 var(--spacing-lg) var(--spacing-lg);
+}
+
+/* Source picker */
+.upload-pick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-md);
+}
+
+.upload-pick-option {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: var(--spacing-lg);
-  background-color: var(--color-background);
-  position: relative;
-}
-
-/* Return Button */
-.upload-return-button {
-  position: absolute;
-  top: var(--spacing-lg);
-  left: var(--spacing-lg);
-  padding: var(--spacing-sm) var(--spacing-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-background);
-  font-size: var(--font-size-body);
-  cursor: pointer;
-  transition: background-color var(--transition-fast);
-  z-index: 10;
-}
-
-.upload-return-button:hover {
-  background-color: var(--color-button-hover);
-}
-
-.upload-container {
-  max-width: 600px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-lg);
-  padding: var(--spacing-xl);
+  gap: 2px;
+  min-height: 120px;
+  padding: var(--spacing-md);
   border: 2px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-background);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
-/* Header */
-.upload-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.upload-pick-option:active {
+  transform: scale(0.97);
+  background: var(--color-button-hover);
 }
 
-.upload-title {
-  font-size: var(--font-size-heading);
-  font-weight: var(--font-weight-regular);
+@media (hover: hover) {
+  .upload-pick-option:hover {
+    background: var(--color-button-hover);
+    box-shadow: 4px 4px 0 var(--color-border);
+  }
+}
+
+.upload-pick-icon {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.upload-pick-label {
+  font-weight: var(--font-weight-bold);
+}
+
+.upload-pick-hint {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+/* Computers with a mouse have no camera shortcut: show only the file picker */
+@media (pointer: fine) {
+  .upload-pick {
+    grid-template-columns: 1fr;
+  }
+
+  .upload-pick-camera {
+    display: none;
+  }
+}
+
+.upload-limits {
   margin: 0;
+  text-align: center;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
 }
 
 /* Empty State */
@@ -230,39 +350,106 @@
   font-size: var(--font-size-button);
 }
 
-/* Responsive */
+
+/* ---- Phones: bottom sheet ---------------------------------------------- */
 @media (max-width: 768px) {
-  .upload-flow {
+  .upload-overlay {
     padding: 0;
   }
 
-  .upload-container {
-    max-width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
-    border: none;
-    border-radius: 0;
-    padding: var(--spacing-lg);
+  .upload-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    max-height: none;
+    height: 92vh;
+    height: 92dvh;
+    border-width: 2px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.15);
+    opacity: 1;
+    /* --sheet-y: where the snap point puts it; --drag-y: live finger offset */
+    --sheet-y: 100%;
+    transform: translateY(calc(var(--sheet-y) + var(--drag-y, 0px)));
+    will-change: transform;
+  }
+
+  .upload-sheet--closed {
+    --sheet-y: 100%;
+    transform: translateY(calc(var(--sheet-y) + var(--drag-y, 0px)));
+  }
+
+  /* Stops halfway: only the top 50% of the screen is covered */
+  .upload-sheet--half {
+    --sheet-y: 42dvh;
+  }
+
+  .upload-sheet--full {
+    --sheet-y: 0px;
+  }
+
+  .upload-sheet--dragging {
+    transition: none;
+  }
+
+  .upload-sheet-header {
+    padding: var(--spacing-sm) var(--spacing-md) 0;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+  }
+
+  .upload-sheet-handle {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto var(--spacing-sm);
+    border-radius: 3px;
+    background: #C4C4C4;
   }
 
   .upload-title {
+    font-size: 20px;
+  }
+
+  .upload-sheet-close {
+    width: 40px;
+    height: 40px;
     font-size: 24px;
+  }
+
+  .upload-sheet-body {
+    padding: var(--spacing-md);
+    gap: var(--spacing-md);
+  }
+
+  .upload-pick-option {
+    min-height: 112px;
+  }
+
+  .upload-sheet-footer {
+    padding: var(--spacing-sm) var(--spacing-md) calc(var(--spacing-md) + env(safe-area-inset-bottom));
+    border-top: 1px solid #E5E5E5;
   }
 
   .upload-media-item,
   .upload-add-more {
-    width: 120px;
-    height: 120px;
-    flex-shrink: 0;
-  }
-
-  .upload-container {
-    padding: var(--spacing-md);
-    padding-bottom: calc(var(--spacing-lg) + env(safe-area-inset-bottom));
+    width: 112px;
+    height: 112px;
   }
 
   .upload-media-remove {
     width: 32px;
     height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload-sheet,
+  .upload-backdrop {
+    transition-duration: 1ms;
   }
 }

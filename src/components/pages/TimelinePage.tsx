@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Outlet, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePosts } from '../../contexts/PostContext';
 import { PostCardSkeleton } from '../shared/SkeletonLoader';
@@ -17,14 +17,18 @@ export function TimelinePage() {
   const { albumId = '' } = useParams<{ albumId: string }>();
   // undefined = loading, null = no such album
   const [album, setAlbum] = useState<Album | null | undefined>(undefined);
+  const [albumLoadFailed, setAlbumLoadFailed] = useState(false);
+  const uploadOpen = useMatch('/albums/:albumId/upload') !== null;
 
   useEffect(() => {
     setAlbum(undefined);
+    setAlbumLoadFailed(false);
     albumService
       .getAlbum(albumId)
       .then(setAlbum)
       .catch((error) => {
         console.error('Failed to load album:', error);
+        setAlbumLoadFailed(true);
         setAlbum(null);
       });
   }, [albumId]);
@@ -125,7 +129,7 @@ export function TimelinePage() {
           </>
         ) : album === null ? (
           <div className="timeline-empty">
-            <p>This album doesn't exist.</p>
+            <p>{albumLoadFailed ? "Couldn't load this album. Check your connection and refresh." : "This album doesn't exist."}</p>
           </div>
         ) : posts.length === 0 ? (
           // Empty state
@@ -153,8 +157,11 @@ export function TimelinePage() {
         )}
       </main>
 
+      {/* Upload panel (nested route /albums/:albumId/upload) */}
+      <Outlet />
+
       {/* Floating Upload Button (open albums only) */}
-      {canUpload && (
+      {canUpload && !uploadOpen && (
         <button
           className="timeline-upload-button"
           onClick={handleUploadClick}

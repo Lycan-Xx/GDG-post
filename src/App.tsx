@@ -74,17 +74,10 @@ function AppRoutes() {
             </PostProvider>
           </ProtectedRoute>
         }
-      />
-      <Route
-        path="/albums/:albumId/upload"
-        element={
-          <ProtectedRoute>
-            <PostProvider>
-              <UploadFlow />
-            </PostProvider>
-          </ProtectedRoute>
-        }
-      />
+      >
+        {/* Opens as a panel over the album feed (TimelinePage renders the <Outlet />) */}
+        <Route path="upload" element={<UploadFlow />} />
+      </Route>
       {/* Old links from before albums existed */}
       <Route path="/timeline" element={<Navigate to="/albums" replace />} />
       <Route path="/upload" element={<Navigate to="/albums" replace />} />
