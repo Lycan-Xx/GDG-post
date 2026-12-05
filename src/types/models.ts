@@ -8,6 +8,7 @@ export interface User {
   totalLikes: number;
   storageUsed: number;
   storageLimit: number;
+  bio: string; // up to BIO_MAX_LENGTH characters
 }
 
 export interface MediaItem {

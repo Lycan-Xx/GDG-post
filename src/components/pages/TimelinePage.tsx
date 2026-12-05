@@ -110,7 +110,7 @@ export function TimelinePage() {
 
       {album?.locked && (
         <div className="album-archived-banner">
-          🔒 This album is archived: you can view and like posts, but not upload or delete.
+          🔒 Archived album: no new uploads. You can still like posts, and remove your own from your profile.
         </div>
       )}
 

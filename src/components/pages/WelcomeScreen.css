@@ -1,5 +1,6 @@
 .welcome-screen {
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -83,6 +84,24 @@
   min-width: 250px;
 }
 
+.welcome-repo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+  min-height: 44px;
+  padding: var(--spacing-xs) var(--spacing-md);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.welcome-repo-link:hover,
+.welcome-repo-link:focus-visible {
+  color: var(--color-text-primary);
+  background-color: var(--color-button-hover);
+}
+
 .google-icon {
   display: inline-flex;
   align-items: center;
@@ -98,10 +117,35 @@
 
 @media (max-width: 768px) {
   .welcome-title {
-    font-size: 32px;
+    font-size: 36px;
   }
 
   .welcome-container {
-    padding: var(--spacing-xl);
+    padding: var(--spacing-xl) var(--spacing-lg);
+    gap: var(--spacing-lg);
+  }
+}
+
+@media (max-width: 480px) {
+  .welcome-screen {
+    padding: var(--spacing-md);
+  }
+
+  .welcome-container {
+    box-shadow: 5px 5px 0 var(--color-border);
+  }
+
+  .welcome-title {
+    font-size: 32px;
+  }
+
+  /* A fixed 250px button overflows the card on small phones */
+  .welcome-button {
+    min-width: 0;
+    width: 100%;
+    padding-left: var(--spacing-md);
+    padding-right: var(--spacing-md);
+    font-size: 16px;
+    white-space: nowrap;
   }
 }

@@ -176,6 +176,7 @@ export function FullScreenGallery() {
             className="gallery-media-video"
             controls
             autoPlay
+            playsInline
           />
         )}
 

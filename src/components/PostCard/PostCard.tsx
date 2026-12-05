@@ -107,6 +107,8 @@ export function PostCard({ post, onLike, onProfileClick }: PostCardProps) {
               src={currentMedia.url} 
               alt="Post content"
               className="post-media-image"
+            loading="lazy"
+            decoding="async"
             />
           ) : (
             <div className="post-media-video-wrapper">
@@ -114,6 +116,8 @@ export function PostCard({ post, onLike, onProfileClick }: PostCardProps) {
                 src={currentMedia.url}
                 className="post-media-video"
                 controls
+                playsInline
+                preload="metadata"
                 onClick={(e) => e.stopPropagation()}
               />
               {currentMedia.duration && (

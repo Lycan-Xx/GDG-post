@@ -30,7 +30,9 @@ service cloud.firestore {
                     && request.resource.data.get('storageUsed', 0) is int
                     && request.resource.data.get('storageUsed', 0) >= 0
                     && request.resource.data.get('storageUsed', 0) <= storageLimit()
-                    && request.resource.data.get('storageLimit', storageLimit()) == storageLimit();
+                    && request.resource.data.get('storageLimit', storageLimit()) == storageLimit()
+                    && request.resource.data.get('bio', '') is string
+                    && request.resource.data.get('bio', '').size() <= 150;
 
       allow delete: if false;
     }
@@ -55,10 +57,9 @@ service cloud.firestore {
                     && request.resource.data.userId == request.auth.uid
                     && isOpenAlbum(request.resource.data.get('albumId', null));
 
-      // Posts in archived albums can't be deleted (posts from before albums count as DevFest 2025)
+      // Uploaders can always remove their own posts, archived albums included
       allow delete: if isSignedIn()
-                    && resource.data.userId == request.auth.uid
-                    && isOpenAlbum(resource.data.get('albumId', 'devfest-2025'));
+                    && resource.data.userId == request.auth.uid;
 
       // Liking works in every album, archived included. Nothing else can change,
       // so nobody can move posts between albums or rewrite media sizes

@@ -1,5 +1,6 @@
 .profile-page {
   min-height: 100vh;
+  min-height: 100dvh;
   max-width: 800px;
   margin: 0 auto;
   padding: var(--spacing-lg);
@@ -135,8 +136,10 @@
   transition: transform var(--transition-normal);
 }
 
-.profile-post-thumbnail:hover .profile-post-image {
-  transform: scale(1.05);
+@media (hover: hover) {
+  .profile-post-thumbnail:hover .profile-post-image {
+    transform: scale(1.05);
+  }
 }
 
 .profile-post-play-icon {
@@ -287,7 +290,8 @@
 .profile-post-archived {
   position: absolute;
   top: var(--spacing-xs);
-  right: var(--spacing-xs);
+  left: var(--spacing-xs);
+  z-index: 5;
   width: 28px;
   height: 28px;
   border-radius: 50%;
@@ -298,4 +302,120 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
+}
+
+/* Touch screens have no hover: keep the likes and the delete menu visible */
+@media (hover: none) {
+  .profile-post-overlay,
+  .profile-post-menu {
+    opacity: 1;
+  }
+
+  .profile-post-menu {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Bio */
+.profile-bio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-xs);
+}
+
+.profile-bio-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profile-bio-edit,
+.profile-bio-add {
+  padding: var(--spacing-xs) 0;
+  min-height: 44px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: var(--font-size-small);
+  text-decoration: underline;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+}
+
+.profile-bio-add {
+  align-self: flex-start;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  color: var(--color-text-primary);
+}
+
+.profile-bio-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+.profile-bio-input {
+  width: 100%;
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming into the field */
+  resize: none;
+}
+
+.profile-bio-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  flex-wrap: wrap;
+}
+
+.profile-bio-editor-actions {
+  display: flex;
+  gap: var(--spacing-sm);
+}
+
+.profile-bio-count {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+.profile-bio-error {
+  margin: 0;
+  color: var(--color-error);
+  font-size: var(--font-size-small);
+}
+
+@media (max-width: 768px) {
+  .profile-bio {
+    align-items: center;
+    text-align: center;
+  }
+
+  .profile-bio-add {
+    align-self: center;
+  }
+
+  .profile-posts-grid {
+    gap: var(--spacing-sm);
+  }
+
+  .profile-section-title {
+    font-size: 24px;
+  }
+
+  .profile-signout {
+    align-self: stretch;
+  }
+
+  .profile-dialog-actions > * {
+    flex: 1;
+  }
 }

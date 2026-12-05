@@ -21,3 +21,6 @@ export const IMAGE_JPEG_QUALITY = 0.82;
 export const VIDEO_MAX_EDGE = 1280; // px, longest side (720p)
 export const VIDEO_BITRATE = 2_000_000; // ~15MB per minute including audio
 export const AUDIO_BITRATE = 128_000;
+
+// Profile bio. Keep in sync with firestore.rules.
+export const BIO_MAX_LENGTH = 150;

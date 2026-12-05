@@ -1,25 +1,11 @@
 import { signInWithPopup, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import type { DocumentData } from 'firebase/firestore';
 import { auth, googleProvider, db } from '../config/firebase';
 import { STORAGE_LIMIT_BYTES } from '../config/limits';
+import { toUser } from './userService';
 import type { User } from '../types/models';
 import type { AuthService } from '../types/services';
-
-function toUser(uid: string, data: DocumentData): User {
-  return {
-    id: uid,
-    displayName: data.displayName,
-    email: data.email,
-    profilePicture: data.profilePicture,
-    joinDate: data.joinDate?.toDate?.() || new Date(),
-    totalPosts: data.totalPosts || 0,
-    totalLikes: data.totalLikes || 0,
-    storageUsed: Math.max(0, data.storageUsed || 0),
-    storageLimit: data.storageLimit || STORAGE_LIMIT_BYTES,
-  };
-}
 
 class FirebaseAuthService implements AuthService {
   private currentUserCache: User | null = null;
@@ -49,6 +35,7 @@ class FirebaseAuthService implements AuthService {
         totalLikes: 0,
         storageUsed: 0,
         storageLimit: STORAGE_LIMIT_BYTES,
+        bio: '',
       };
       await setDoc(userDocRef, { ...user, joinDate: serverTimestamp() });
       return user;
